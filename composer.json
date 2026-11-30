@@ -15,7 +15,8 @@
         "atom-fm/validation": "^0.1",
         "atom-fm/view": "^0.1",
         "atom-fm/di": "^0.1",
-        "atom-fm/profiler": "^0.1"
+        "atom-fm/profiler": "^0.1",
+        "atom-fm/client": "^0.1"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0",
@@ -45,7 +46,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-master": "0.2.x-dev"
+            "dev-master": "0.3.x-dev"
         }
     },
     "minimum-stability": "dev",
