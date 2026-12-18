@@ -6,6 +6,7 @@ namespace Atom\Tests\Module;
 
 use Atom\Application;
 use Atom\Cache\CacheInterface;
+use Atom\Cache\CacheServices;
 use Atom\Console\BufferedConsoleOutput;
 use Atom\Console\ConsoleInput;
 use Atom\Di\Bindings;
@@ -16,7 +17,9 @@ use Atom\Http\Response;
 use Atom\Identity\AuthenticatorInterface;
 use Atom\Identity\IdentityInterface;
 use Atom\Identity\IdentityProviderInterface;
+use Atom\Identity\IdentityServices;
 use Atom\Mail\ArrayMailer;
+use Atom\Mail\MailServices;
 use Atom\Module\ModuleRegistry;
 use Atom\Module\ModuleScope;
 use Atom\Modules\Accounts\AccountManagerInterface;
@@ -30,6 +33,7 @@ use Atom\Modules\Accounts\Components\Error;
 use Atom\Modules\Accounts\Components\Field;
 use Atom\Modules\Accounts\Components\LogoutForm;
 use Atom\Modules\Accounts\Components\Message;
+use Atom\Modules\Accounts\Jobs\SendPasswordResetJob;
 use Atom\Modules\Accounts\Middlewares\AccountsPageMiddleware;
 use Atom\Modules\Accounts\Middlewares\LoginRateLimitMiddleware;
 use Atom\Modules\Accounts\NullAccountManager;
@@ -38,17 +42,20 @@ use Atom\Modules\Accounts\Pages\LoginPage;
 use Atom\Modules\Accounts\Pages\RegisterPage;
 use Atom\Modules\Accounts\Pages\ResetPasswordPage;
 use Atom\Modules\Accounts\RegisterAccount;
-use Atom\Modules\Accounts\Jobs\SendPasswordResetJob;
 use Atom\Page\Page;
 use Atom\Page\PageAction;
 use Atom\Page\PageRouteMetadata;
+use Atom\Page\PageServices;
 use Atom\Queue\JobRegistry;
+use Atom\Queue\QueueServices;
 use Atom\Router\Route;
 use Atom\Router\RouteMatcher;
 use Atom\Security\CsrfMiddleware;
 use Atom\Security\CsrfTokenManagerInterface;
+use Atom\Security\SecurityServices;
 use Atom\Session\ArraySession;
 use Atom\Session\SessionInterface;
+use Atom\Session\SessionServices;
 use Atom\View\Component\AttributeBag;
 use Atom\View\Component\ComponentRegistry;
 use DateInterval;
@@ -77,7 +84,7 @@ final class AccountsModuleTest extends TestCase
         $this->assertTrue($auth->attempt("edin@example.com", "secret"));
         $this->assertSame(403, $app->handle(new Request("POST", "/account/logout"))->getStatus());
         $token = $app->getInjector()->get(CsrfTokenManagerInterface::class)->token();
-        $response = $app->handle(new Request("POST", "/account/logout", parsedBody: ["_token" => $token]));
+        $response = $app->handle(new Request("POST", "/account/logout", parsedBody: ["_csrf" => $token]));
         $this->assertSame(302, $response->getStatus());
         $this->assertSame("/goodbye", $response->headers()->get("Location"));
         $this->assertFalse($app->getInjector()->get(AuthenticatorInterface::class)->check());
@@ -95,7 +102,7 @@ final class AccountsModuleTest extends TestCase
 
         $token = $app->getInjector()->get(CsrfTokenManagerInterface::class)->token();
         $request = new Request("POST", "/account/login", parsedBody: [
-            "_token" => $token,
+            "_csrf" => $token,
             "_action" => "submit",
         ]);
         $this->assertSame("Custom action", $app->handle($request)->getContent());
@@ -176,7 +183,7 @@ final class AccountsModuleTest extends TestCase
         $this->assertStringContainsString('name="_action" value="login"', $form->getContent());
         $this->assertStringContainsString('name="return" value="/settings?tab=profile"', $form->getContent());
         $this->assertStringContainsString('value="edin@example.com"', $form->getContent());
-        $this->assertMatchesRegularExpression('/name="_token"\s+value="[a-f0-9]{64}"/', $form->getContent());
+        $this->assertMatchesRegularExpression('/name="_csrf"\s+value="[a-f0-9]{64}"/', $form->getContent());
         $this->assertStringContainsString('<title>Welcome back</title>', $form->getContent());
         $this->assertStringContainsString('<link rel="stylesheet" href="/site-theme.css" />', $form->getContent());
         $this->assertLessThan(
@@ -574,7 +581,7 @@ final class AccountsModuleTest extends TestCase
     private function token(AccountsTestApplication $app): string
     {
         $response = $app->handle(new Request("GET", "/account/login"));
-        preg_match('/name="_token"\s+value="([a-f0-9]{64})"/', $response->getContent(), $matches);
+        preg_match('/name="_csrf"\s+value="([a-f0-9]{64})"/', $response->getContent(), $matches);
 
         return $matches[1] ?? "";
     }
@@ -600,6 +607,14 @@ final class AccountsTestApplication extends Application
 
     protected function services(ServiceProviderRegistry $providers): void
     {
+        $providers
+            ->add(PageServices::class)
+            ->add(CacheServices::class)
+            ->add(SessionServices::class)
+            ->add(SecurityServices::class)
+            ->add(IdentityServices::class)
+            ->add(MailServices::class)
+            ->add(QueueServices::class);
         $providers->add(new AccountsTestServices($this->session, $this->identities, $this->cache, $this->accounts));
     }
 

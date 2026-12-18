@@ -129,6 +129,10 @@ final readonly class ModuleContext
 
     public function commands(string $directory, string $namespace): self
     {
+        if (!$this->bindings->has(ConsoleCommandSources::class)) {
+            return $this;
+        }
+
         $this->injector
             ->get(ConsoleCommandSources::class)
             ->add($directory, $namespace);
@@ -202,7 +206,7 @@ final readonly class ModuleContext
         }
 
         $routePath = $this->resourcePath($path, "{path*}");
-        foreach ($this->router->getAllRoutes() as $route) {
+        foreach ($this->router->routes() as $route) {
             if ($route->getFullPath() === $routePath && $route->getMethod() === "GET") {
                 return [$route];
             }

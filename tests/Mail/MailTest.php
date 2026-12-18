@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Atom\Tests\Mail;
 
 use Atom\Application;
-use Atom\Mail\MailerInterface;
+use Atom\Di\ServiceProviderRegistry;
 use Atom\Mail\MailMessage;
+use Atom\Mail\MailServices;
 use Atom\Mail\Mailable;
+use Atom\Mail\MailerInterface;
 use Atom\Mail\SymfonyMailer;
 use Atom\Modules\Accounts\Mail\PasswordResetMail;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +18,12 @@ final class MailTest extends TestCase
 {
     public function testApplicationRegistersMailWithTheDefaultNullTransport(): void
     {
-        $app = new class extends Application {};
+        $app = new class extends Application {
+            protected function services(ServiceProviderRegistry $providers): void
+            {
+                $providers->add(MailServices::class);
+            }
+        };
         $app->initialize();
         $mailer = $app->getInjector()->get(MailerInterface::class);
 
