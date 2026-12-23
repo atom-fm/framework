@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Atom\Database;
 
+use Atom\Database\Driver\FirebirdDriver;
 use Atom\Database\Driver\MySqlDriver;
 use Atom\Database\Driver\PostgresDriver;
 use Atom\Database\Driver\SqliteDriver;
+use Atom\Database\Driver\SqlServerDriver;
 
 final readonly class DatabaseDriverFactory
 {
@@ -21,10 +23,6 @@ final readonly class DatabaseDriverFactory
 
     public function create(DatabaseConfig $config): DriverInterface
     {
-        if (!interface_exists(DriverInterface::class)) {
-            throw new DatabaseDriverFactoryException("Database services require atom-fm/database. Install it with composer require atom-fm/database.");
-        }
-
         $driver = strtolower($config->driver);
         if ($driver === "sqlite") {
             return new SqliteDriver($this->path($config->database), $config->options);
@@ -40,6 +38,8 @@ final readonly class DatabaseDriverFactory
         ];
 
         return match ($driver) {
+            "sqlsrv" => new SqlServerDriver(...$settings),
+            "firebird" => new FirebirdDriver(...$settings, charset: strcasecmp($config->charset, "utf8mb4") === 0 ? "UTF8" : $config->charset),
             "mysql", "mariadb" => new MySqlDriver(...$settings, charset: $config->charset),
             "pgsql", "postgres", "postgresql" => new PostgresDriver(...$settings),
             default => throw new DatabaseDriverFactoryException("Unsupported database driver '{$config->driver}'."),
