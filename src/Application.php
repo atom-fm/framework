@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Atom;
 
+use Atom\Authorization\Gate;
 use Atom\Config\Config;
 use Atom\Config\Env;
 use Atom\Config\Options;
@@ -58,6 +59,7 @@ use Atom\Support\ClockServices;
 use Atom\Support\Paths;
 use Atom\View\Ast\TemplateNode;
 use Atom\View\Component\ComponentRegistry;
+use Atom\View\Render\ViewRenderer;
 use Atom\View\TemplateCache;
 use Atom\View\Templates;
 use Closure;
@@ -204,6 +206,11 @@ class Application
         return $this->getInjector()->get(AuthenticatorInterface::class, $this->currentContext);
     }
 
+    final public function getGate(): Gate
+    {
+        return $this->getInjector()->get(Gate::class, $this->currentContext);
+    }
+
     final public function getCache(): CacheInterface
     {
         return $this->getInjector()->get(CacheInterface::class, $this->currentContext);
@@ -212,6 +219,13 @@ class Application
     final public function getFlash(): FlashBag
     {
         return $this->getInjector()->get(FlashBag::class, $this->currentContext);
+    }
+
+    final public function getViewRenderer(): ViewRenderer
+    {
+        return $this->bindings?->has(ViewRenderer::class)
+            ? $this->getInjector()->get(ViewRenderer::class, $this->currentContext)
+            : new ViewRenderer();
     }
 
     final public function getEventDispatcher(): EventDispatcher
